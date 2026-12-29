@@ -33,6 +33,17 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target || github.ref }}
 
+      - name: Setup Node for npm packaging
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Validate release tag for npm
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: node packaging/npm/scripts/check-tag.cjs "$RELEASE_TAG"
+
       - name: Create release tag for manual dispatch
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -82,6 +93,27 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Collect binaries from GoReleaser output
+        if: ${{ github.repository == 'socialbu/socialbu-cli' }}
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          node packaging/npm/scripts/build.cjs \
+            --stage-only \
+            --tag "$RELEASE_TAG" \
+            --input dist \
+            --output "$RUNNER_TEMP/npm-binaries"
+
+      - name: Save binaries for npm
+        if: ${{ github.repository == 'socialbu/socialbu-cli' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: npm-binaries
+          path: ${{ runner.temp }}/npm-binaries/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
       - name: Preserve WinGet manifests
         uses: actions/upload-artifact@v6
@@ -253,3 +285,94 @@ jobs:
         run: |
           $package = Get-ChildItem dist -Filter '*.nupkg' | Select-Object -First 1
           choco push $package.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
+
+  npm-publish:
+    name: Publish npm package
+    needs: goreleaser
+    if: github.repository == 'socialbu/socialbu-cli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: socialbu-npm-publish
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout release
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: npm install --global npm@11.21.3
+
+      - name: Download GoReleaser binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: npm-binaries
+          path: ${{ runner.temp }}/npm-binaries
+
+      - name: Verify and pack npm package
+        run: |
+          set -euo pipefail
+          node packaging/npm/scripts/build.cjs \
+            --tag "$RELEASE_TAG" \
+            --input "$RUNNER_TEMP/npm-binaries" \
+            --output "$RUNNER_TEMP/dist-npm"
+          node --test packaging/npm/test/*.cjs
+
+      - name: Report npm preparation failure
+        if: failure()
+        run: echo "socialbu@${RELEASE_TAG#v} failed during preparation" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish npm package
+        run: |
+          node packaging/npm/scripts/publish.cjs \
+            --tag "$RELEASE_TAG" \
+            --dir "$RUNNER_TEMP/dist-npm"
+
+  npm-verify:
+    needs: npm-publish
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify published CLI
+        shell: bash
+        run: |
+          version=${RELEASE_TAG#v}
+          for arg in version --version; do
+            for attempt in 1 2 3 4 5; do
+              if npx --yes --ignore-scripts "socialbu@$version" "$arg" | grep -Fx "socialbu $version"; then
+                break
+              fi
+              if [[ $attempt == 5 ]]; then exit 1; fi
+              sleep 10
+            done
+          done
+      - name: Verify npm signatures and provenance
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          echo '{}' > package.json
+          npm install --ignore-scripts "socialbu@${RELEASE_TAG#v}"
+          npm audit signatures

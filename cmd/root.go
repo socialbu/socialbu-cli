@@ -38,11 +38,13 @@ func Execute() error {
 func newRootCmd() *cobra.Command {
 	rootCmd := &cobra.Command{
 		Use:           "socialbu",
+		Version:       buildInfo.Version,
 		Short:         "SocialBu CLI",
 		Long:          "A Go-based SocialBu CLI for accounts, posts, analytics, and more.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	rootCmd.SetVersionTemplate("{{.Name}} {{.Version}}\n")
 	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "output raw JSON")
 	versionCmd := &cobra.Command{
 		Use:   "version",

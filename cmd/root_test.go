@@ -27,6 +27,13 @@ func TestVersionCommandShowsBuildMetadata(t *testing.T) {
 	}
 }
 
+func TestVersionFlag(t *testing.T) {
+	out, err := executeRoot(t, "--version")
+	if err != nil || strings.TrimSpace(out) != "socialbu "+buildInfo.Version {
+		t.Fatalf("--version returned %q, %v", out, err)
+	}
+}
+
 func TestCompletionRejectsUnsupportedShell(t *testing.T) {
 	if _, err := executeRoot(t, "completion", "nushell"); err == nil || !strings.Contains(err.Error(), "unsupported shell") {
 		t.Fatalf("error = %v", err)
