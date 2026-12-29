@@ -106,6 +106,12 @@ func newRootCmd() *cobra.Command {
 	rootCmd.AddCommand(newNotificationsCmd())
 	rootCmd.AddCommand(newCurationCmd())
 	rootCmd.AddCommand(newMediaCmd())
+	for _, group := range rootCmd.Commands() {
+		if group.HasSubCommands() {
+			group.Args = cobra.NoArgs
+			group.RunE = func(cmd *cobra.Command, args []string) error { return cmd.Help() }
+		}
+	}
 	return rootCmd
 }
 
@@ -126,6 +132,11 @@ func ensureConfig() error {
 	if err := config.Init(); err != nil {
 		return err
 	}
-	cfg = config.Current()
-	return nil
+	return refreshConfig()
+}
+
+func refreshConfig() error {
+	var err error
+	cfg, err = config.Current()
+	return err
 }

@@ -17,7 +17,10 @@ func TestInitFallsBackToDefaultBaseURLWhenConfigValueIsBlank(t *testing.T) {
 		t.Fatalf("init config: %v", err)
 	}
 
-	got := Current()
+	got, err := Current()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.BaseURL != defaultBaseURL {
 		t.Fatalf("BaseURL = %q, want %q", got.BaseURL, defaultBaseURL)
 	}
@@ -73,7 +76,11 @@ func TestEnvironmentOverridesAreNotPersistedByPartialUpdates(t *testing.T) {
 		t.Fatalf("init config: %v", err)
 	}
 
-	if got := Current(); got.APIKey != "env-key" || got.BaseURL != "https://env.example/api" {
+	got, err := Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.APIKey != "env-key" || got.BaseURL != "https://env.example/api" {
 		t.Fatalf("effective config = %#v", got)
 	}
 	if err := SetBaseURL("https://new.example/api/"); err != nil {
@@ -98,7 +105,7 @@ func TestEnvironmentOverridesAreNotPersistedByPartialUpdates(t *testing.T) {
 	}
 }
 
-func TestSetBaseURLRejectsUnsafeOrInvalidValues(t *testing.T) {
+func TestBaseURLRejectsUnsafeOrInvalidValues(t *testing.T) {
 	useTempHome(t)
 	if err := Init(); err != nil {
 		t.Fatalf("init config: %v", err)
@@ -112,6 +119,10 @@ func TestSetBaseURLRejectsUnsafeOrInvalidValues(t *testing.T) {
 	} {
 		if err := SetBaseURL(value); err == nil {
 			t.Errorf("SetBaseURL(%q) succeeded", value)
+		}
+		t.Setenv("SOCIALBU_BASE_URL", value)
+		if _, err := Current(); err == nil || !strings.Contains(err.Error(), "SOCIALBU_BASE_URL") {
+			t.Errorf("environment override %q: %v", value, err)
 		}
 	}
 }

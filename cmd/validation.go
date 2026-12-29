@@ -26,16 +26,22 @@ func validateDateRange(start, end string) error {
 	if strings.TrimSpace(start) == "" || strings.TrimSpace(end) == "" {
 		return fmt.Errorf("--start and --end are required")
 	}
-	startDate, err := time.Parse("2006-01-02", start)
-	if err != nil {
-		return fmt.Errorf("--start must use YYYY-MM-DD")
+	return validateDateBounds(start, end)
+}
+
+func validateDateBounds(start, end string) error {
+	if start != "" {
+		if _, err := time.Parse(time.DateOnly, start); err != nil {
+			return fmt.Errorf("--start must use YYYY-MM-DD")
+		}
 	}
-	endDate, err := time.Parse("2006-01-02", end)
-	if err != nil {
-		return fmt.Errorf("--end must use YYYY-MM-DD")
-	}
-	if endDate.Before(startDate) {
-		return fmt.Errorf("--end cannot be before --start")
+	if end != "" {
+		if _, err := time.Parse(time.DateOnly, end); err != nil {
+			return fmt.Errorf("--end must use YYYY-MM-DD")
+		}
+		if end < start {
+			return fmt.Errorf("--end cannot be before --start")
+		}
 	}
 	return nil
 }
@@ -61,25 +67,31 @@ func validateOptionalDateRange(start, end string) error {
 	return nil
 }
 
-func validateDateTime(value, flag string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("%s is required", flag)
+func publishTime(value, zone string, draft bool, now time.Time) (string, error) {
+	const formats = "YYYY-MM-DD HH:MM:SS, YYYY-MM-DDTHH:MM:SS, RFC 3339 with Z or ±HH:MM, or now (drafts only)"
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return "", fmt.Errorf("invalid --timezone: %w", err)
 	}
-	if _, err := time.Parse("2006-01-02 15:04:05", value); err != nil {
-		return fmt.Errorf("%s must use YYYY-MM-DD HH:MM:SS in UTC", flag)
+	var at time.Time
+	if value == "now" || (draft && value == "") {
+		at = now
+	} else if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+		if zone != "" {
+			return "", fmt.Errorf("--timezone cannot be combined with an explicit --publish-at offset")
+		}
+		at = parsed
+	} else {
+		at, err = time.ParseInLocation(time.DateTime, strings.Replace(value, "T", " ", 1), loc)
+		if err != nil || len(value) != len(time.DateTime) {
+			return "", fmt.Errorf("--publish-at must use %s", formats)
+		}
 	}
-	return nil
-}
-
-func validatePublishTime(value string, draft bool, now time.Time) error {
-	if err := validateDateTime(value, "--publish-at"); err != nil {
-		return err
+	at = at.UTC().Truncate(time.Second)
+	if !draft && !at.After(now) {
+		return "", fmt.Errorf("--publish-at must be in the future unless --draft is set (use %s)", formats)
 	}
-	publishAt, _ := time.Parse("2006-01-02 15:04:05", value)
-	if !draft && !publishAt.After(now.UTC()) {
-		return fmt.Errorf("--publish-at must be in the future unless --draft is set")
-	}
-	return nil
+	return at.Format(time.DateTime), nil
 }
 
 func validateChoice(value, flag string, choices ...string) error {

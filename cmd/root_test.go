@@ -150,7 +150,7 @@ func TestCommandValidationHappensBeforeAPICall(t *testing.T) {
 		{"post", "list", "--type", "drafts"},
 		{"post", "create", "--accounts", "0", "--publish-at", "bad"},
 		{"team", "list", "--type", "invalid"},
-		{"team", "create", "Core"},
+		{"team", "create", "Core", "--accounts", "0"},
 		{"team", "delete", "0"},
 		{"ai", "generate", "--type", "invalid", "--topic", "x", "--account", "1"},
 		{"ai", "autocomplete"},
@@ -178,5 +178,37 @@ func TestCommandValidationHappensBeforeAPICall(t *testing.T) {
 				t.Fatal("API was called for invalid input")
 			}
 		})
+	}
+}
+
+func TestGroupArguments(t *testing.T) {
+	for _, group := range newRootCmd().Commands() {
+		if !group.HasSubCommands() {
+			continue
+		}
+		t.Run(group.Name(), func(t *testing.T) {
+			if _, err := executeRoot(t, group.Name(), "bogus"); err == nil {
+				t.Error("unknown subcommand accepted")
+			}
+			if _, err := executeRoot(t, group.Name()); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestDeprecatedCommandsWarn(t *testing.T) {
+	withTestAPI(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("{}")) })
+	for _, args := range [][]string{{"analytics", "inbox-unread-count"}, {"curation", "items", "--topics", "x"}} {
+		var stderr strings.Builder
+		cmd := newRootCmd()
+		cmd.SetErr(&stderr)
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if stderr.Len() == 0 {
+			t.Errorf("%v: missing warning", args)
+		}
 	}
 }

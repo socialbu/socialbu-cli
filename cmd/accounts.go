@@ -21,9 +21,10 @@ func newAccountsCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "account", Aliases: []string{"accounts"}, Short: "Manage social accounts"}
 	var accountType string
 	listCmd := &cobra.Command{
-		Use:   "list",
-		Short: "List accounts",
-		Args:  cobra.NoArgs,
+		Use:     "list",
+		Short:   "List accounts",
+		Example: "  socialbu account list --json",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := validateChoice(accountType, "--type", "all", "user", "shared"); err != nil {
 				return err

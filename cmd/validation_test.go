@@ -35,27 +35,35 @@ func TestValidateDateRange(t *testing.T) {
 	}
 }
 
-func TestValidateDateTime(t *testing.T) {
-	if err := validateDateTime("2026-09-01 12:30:00", "--publish-at"); err != nil {
-		t.Fatalf("valid date-time: %v", err)
-	}
-	for _, value := range []string{"", "2026-09-01T12:30:00Z", "2026-02-30 12:30:00"} {
-		if err := validateDateTime(value, "--publish-at"); err == nil {
-			t.Errorf("date-time %q was accepted", value)
-		}
-	}
-}
-
-func TestValidatePublishTime(t *testing.T) {
+func TestPublishTime(t *testing.T) {
 	now := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
-	if err := validatePublishTime("2026-08-28 12:00:01", false, now); err != nil {
-		t.Fatalf("future publish time: %v", err)
-	}
-	if err := validatePublishTime("2026-08-28 11:59:59", true, now); err != nil {
-		t.Fatalf("draft publish time: %v", err)
-	}
-	if err := validatePublishTime("2026-08-28 11:59:59", false, now); err == nil {
-		t.Fatal("past non-draft publish time was accepted")
+	for _, tt := range []struct {
+		value, zone string
+		draft       bool
+		want        string
+	}{
+		{"2026-08-28 12:00:01", "", false, "2026-08-28 12:00:01"},
+		{"2026-08-28 11:59:59", "", true, "2026-08-28 11:59:59"},
+		{"2026-08-28 11:59:59", "", false, ""},
+		{"2026-09-01 12:30:00", "Asia/Karachi", false, "2026-09-01 07:30:00"},
+		{"2026-09-01T12:30:00", "", false, "2026-09-01 12:30:00"},
+		{"2026-09-01T12:30:00Z", "", false, "2026-09-01 12:30:00"},
+		{"2026-09-01T02:30:00+05:00", "", false, "2026-08-31 21:30:00"},
+		{"2026-09-01T12:30:00+05:00", "UTC", true, ""},
+		{"2026-09-01T12:30:00", "Bad/Zone", true, ""},
+		{"2026-08-28T14:30:00+05:00", "", false, ""},
+		{"2026-09-01T12:30", "", true, ""},
+		{"2026-02-30 12:30:00", "", true, ""},
+		{"now", "", false, ""},
+		{"", "", false, ""},
+		{"", "Bad/Zone", true, ""},
+		{"now", "", true, "2026-08-28 12:00:00"},
+		{"", "", true, "2026-08-28 12:00:00"},
+	} {
+		got, err := publishTime(tt.value, tt.zone, tt.draft, now)
+		if got != tt.want || (err != nil) != (tt.want == "") {
+			t.Errorf("%+v: got %q, %v", tt, got, err)
+		}
 	}
 }
 

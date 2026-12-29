@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/socialbu/socialbu-cli/internal/client"
 	"github.com/socialbu/socialbu-cli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -35,40 +36,24 @@ func newMediaCmd() *cobra.Command {
 func newMediaUploadCmd() *cobra.Command {
 	var filePath, mimeType string
 	cmd := &cobra.Command{
-		Use:   "upload",
-		Short: "Upload a local file through SocialBu's signed URL flow",
-		Args:  cobra.NoArgs,
+		Use:     "upload",
+		Example: "  socialbu media upload --file ./launch.png --json",
+		Short:   "Upload a local file through SocialBu's signed URL flow",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(filePath) == "" {
 				return fmt.Errorf("--file is required")
 			}
-			info, err := os.Stat(filePath)
+			size, err := mediaFileSize(filePath)
 			if err != nil {
 				return err
-			}
-			if !info.Mode().IsRegular() {
-				return fmt.Errorf("--file must point to a regular file")
-			}
-			if mimeType == "" {
-				mimeType = detectMimeType(filePath)
 			}
 			cli, err := apiClient()
 			if err != nil {
 				return err
 			}
-			payload := map[string]any{"name": filepath.Base(filePath), "mime_type": mimeType}
-			var initResp mediaUploadInitResponse
-			if err := cli.Request(cmd.Context(), "POST", "/upload_media", nil, payload, &initResp); err != nil {
-				return err
-			}
-			if strings.TrimSpace(initResp.SignedURL) == "" || strings.TrimSpace(initResp.Key) == "" {
-				return fmt.Errorf("media upload initialization response is missing signed_url or key")
-			}
-			if err := putSignedMedia(cmd.Context(), initResp.SignedURL, filePath, mimeType, info.Size()); err != nil {
-				return err
-			}
-			var statusResp map[string]any
-			if err := cli.Request(cmd.Context(), "GET", "/upload_media/status", addOptionalString(url.Values{}, "key", initResp.Key), nil, &statusResp); err != nil {
+			initResp, statusResp, err := uploadMedia(cmd.Context(), cli, filePath, mimeType, size)
+			if err != nil {
 				return err
 			}
 			result := map[string]any{
@@ -84,6 +69,39 @@ func newMediaUploadCmd() *cobra.Command {
 	cmd.Flags().StringVar(&filePath, "file", "", "local file path")
 	cmd.Flags().StringVar(&mimeType, "mime-type", "", "explicit MIME type")
 	return cmd
+}
+
+func mediaFileSize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	if !info.Mode().IsRegular() {
+		return 0, fmt.Errorf("%s must point to a regular file", path)
+	}
+	return info.Size(), nil
+}
+
+func uploadMedia(ctx context.Context, cli *client.Client, filePath, mimeType string, size int64) (mediaUploadInitResponse, map[string]any, error) {
+	if mimeType == "" {
+		mimeType = detectMimeType(filePath)
+	}
+	payload := map[string]any{"name": filepath.Base(filePath), "mime_type": mimeType}
+	var initResp mediaUploadInitResponse
+	if err := cli.Request(ctx, "POST", "/upload_media", nil, payload, &initResp); err != nil {
+		return initResp, nil, err
+	}
+	if strings.TrimSpace(initResp.SignedURL) == "" || strings.TrimSpace(initResp.Key) == "" {
+		return initResp, nil, fmt.Errorf("media upload initialization response is missing signed_url or key")
+	}
+	if err := putSignedMedia(ctx, initResp.SignedURL, filePath, mimeType, size); err != nil {
+		return initResp, nil, err
+	}
+	var statusResp map[string]any
+	if err := cli.Request(ctx, "GET", "/upload_media/status", addOptionalString(url.Values{}, "key", initResp.Key), nil, &statusResp); err != nil {
+		return initResp, nil, err
+	}
+	return initResp, statusResp, nil
 }
 
 func newMediaStatusCmd() *cobra.Command {

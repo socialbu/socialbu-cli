@@ -59,7 +59,7 @@ func Init() error {
 	return nil
 }
 
-func Current() Config {
+func Current() (Config, error) {
 	mu.RLock()
 	cfg := stored
 	mu.RUnlock()
@@ -68,10 +68,12 @@ func Current() Config {
 		cfg.APIKey = value
 	}
 	if value := strings.TrimSpace(os.Getenv("SOCIALBU_BASE_URL")); value != "" {
-		cfg.BaseURL = value
+		cfg.BaseURL = normalizeBaseURL(value)
+		if err := validateBaseURL(cfg.BaseURL); err != nil {
+			return Config{}, fmt.Errorf("invalid SOCIALBU_BASE_URL: %w", err)
+		}
 	}
-	cfg.BaseURL = normalizeBaseURL(cfg.BaseURL)
-	return cfg
+	return cfg, nil
 }
 
 func Save(cfg Config) error {
