@@ -4,6 +4,17 @@ Use [SocialBu](https://socialbu.com) from your terminal, scripts, or AI agents. 
 
 ## Install
 
+### npm
+
+```bash
+# Requires Node.js 20 or later
+npx socialbu --help
+npx socialbu --version
+
+# Or install globally
+npm install -g socialbu
+```
+
 ### macOS and Linux
 
 ```bash
