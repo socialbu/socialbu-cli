@@ -1,19 +1,19 @@
 {
-    "version": "0.1.10",
+    "version": "0.1.11",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/socialbu/socialbu-cli/releases/download/v0.1.10/socialbu_0.1.10_windows_amd64.zip",
+            "url": "https://github.com/socialbu/socialbu-cli/releases/download/v0.1.11/socialbu_0.1.11_windows_amd64.zip",
             "bin": [
                 "socialbu.exe"
             ],
-            "hash": "90a6e3e3ee04b9736291af931f8ad320e70993e2e95eede6be1345beef0ad1f0"
+            "hash": "cc372022765d622e2ae4a437c97fa99433e1cf3c856cbaae052039db6d49bf74"
         },
         "arm64": {
-            "url": "https://github.com/socialbu/socialbu-cli/releases/download/v0.1.10/socialbu_0.1.10_windows_arm64.zip",
+            "url": "https://github.com/socialbu/socialbu-cli/releases/download/v0.1.11/socialbu_0.1.11_windows_arm64.zip",
             "bin": [
                 "socialbu.exe"
             ],
-            "hash": "8d2cb1bf7d01a875e7c339d3ebca947468b9789b80a40604908d003eea905b45"
+            "hash": "3f8ad010ef32bab71472ca97eedcdf8d891db8d01499443d703a68ea4640aed3"
         }
     },
     "homepage": "https://socialbu.com/",
