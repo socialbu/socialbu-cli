@@ -19,7 +19,7 @@ func newAnalyticsCmd() *cobra.Command {
 	cmd.AddCommand(newAnalyticsFollowersCmd())
 	cmd.AddCommand(newAnalyticsEngagementTrendCmd())
 	cmd.AddCommand(newAnalyticsEngagementRateCmd())
-	cmd.AddCommand(newAnalyticsInboxUnreadCountCmd())
+	cmd.AddCommand(newAnalyticsOpenConversationsCmd())
 	cmd.AddCommand(newAnalyticsAutomationLogsCmd())
 	cmd.AddCommand(newAnalyticsFollowersGrowthCmd())
 	cmd.AddCommand(newAnalyticsTeamMetricsCmd())
@@ -233,15 +233,18 @@ func newAnalyticsEngagementRateCmd() *cobra.Command {
 	}
 }
 
-func newAnalyticsInboxUnreadCountCmd() *cobra.Command {
+func newAnalyticsOpenConversationsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:    "inbox-unread-count",
-		Short:  "Get open social inbox message count",
-		Hidden: true, // The documented endpoint still returns 404 in production.
-		Args:   cobra.NoArgs,
+		Use:     "open-conversations",
+		Aliases: []string{"inbox-unread-count"},
+		Short:   "Get the open conversation count",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.CalledAs() == "inbox-unread-count" {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: inbox-unread-count is deprecated; use open-conversations")
+			}
 			var resp map[string]any
-			if err := analyticsRequest(cmd.Context(), "/insights/inbox/unread-count", nil, &resp); err != nil {
+			if err := analyticsRequest(cmd.Context(), "/insights/open-conversations-count", nil, &resp); err != nil {
 				return err
 			}
 			return renderAnalyticsStats(resp)

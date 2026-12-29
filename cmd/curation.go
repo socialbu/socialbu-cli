@@ -38,7 +38,7 @@ func newCurationTopicsCmd() *cobra.Command {
 func newCurationItemsCmd() *cobra.Command {
 	var page, perPage, feedID int
 	var search, from, to string
-	var authors, topics []string
+	var authors []string
 	cmd := &cobra.Command{
 		Use:   "items",
 		Short: "List curated content items",
@@ -72,8 +72,8 @@ func newCurationItemsCmd() *cobra.Command {
 			for _, author := range authors {
 				q.Add("authors[]", author)
 			}
-			for _, topic := range topics {
-				q.Add("topics[]", topic)
+			if cmd.Flags().Changed("topics") {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: --topics is no longer supported by the API and was ignored; use --search")
 			}
 			return curationGet(cmd.Context(), "/curation/items", q)
 		},
@@ -85,7 +85,7 @@ func newCurationItemsCmd() *cobra.Command {
 	cmd.Flags().StringVar(&from, "from", "", "start date in YYYY-MM-DD")
 	cmd.Flags().StringVar(&to, "to", "", "end date in YYYY-MM-DD")
 	cmd.Flags().StringSliceVar(&authors, "authors", nil, "author filters")
-	cmd.Flags().StringSliceVar(&topics, "topics", nil, "topic filters")
+	cmd.Flags().StringSlice("topics", nil, "deprecated: ignored by SocialBu, use --search")
 	return cmd
 }
 

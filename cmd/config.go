@@ -13,6 +13,9 @@ func newConfigCmd() *cobra.Command {
 		Use:   "config",
 		Short: "Manage CLI config",
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasSubCommands() {
+				return nil
+			}
 			return ensureConfig()
 		},
 	}
@@ -25,7 +28,9 @@ func newConfigCmd() *cobra.Command {
 			if err := config.SetAPIKey(args[0]); err != nil {
 				return err
 			}
-			cfg = config.Current()
+			if err := refreshConfig(); err != nil {
+				return err
+			}
 			fmt.Fprintln(cmd.OutOrStdout(), "API key saved")
 			return nil
 		},
@@ -39,7 +44,9 @@ func newConfigCmd() *cobra.Command {
 			if err := config.SetBaseURL(args[0]); err != nil {
 				return err
 			}
-			cfg = config.Current()
+			if err := refreshConfig(); err != nil {
+				return err
+			}
 			fmt.Fprintln(cmd.OutOrStdout(), "Base URL saved")
 			return nil
 		},
@@ -70,7 +77,9 @@ func newConfigCmd() *cobra.Command {
 			if err := config.Reset(); err != nil {
 				return err
 			}
-			cfg = config.Current()
+			if err := refreshConfig(); err != nil {
+				return err
+			}
 			fmt.Fprintln(cmd.OutOrStdout(), "Config reset")
 			return nil
 		},

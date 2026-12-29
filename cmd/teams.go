@@ -59,9 +59,6 @@ func newTeamsCmd() *cobra.Command {
 			if strings.TrimSpace(args[0]) == "" {
 				return fmt.Errorf("team name cannot be empty")
 			}
-			if len(accounts) == 0 {
-				return fmt.Errorf("at least one --accounts value is required")
-			}
 			if err := validatePositiveInts(accounts, "--accounts"); err != nil {
 				return err
 			}
@@ -75,8 +72,10 @@ func newTeamsCmd() *cobra.Command {
 			}
 			payload := map[string]any{
 				"name":                      args[0],
-				"accounts":                  accountItems,
 				"requires_content_approval": requiresApproval,
+			}
+			if len(accountItems) > 0 {
+				payload["accounts"] = accountItems
 			}
 			var resp map[string]any
 			if err := cli.Request(cmd.Context(), "POST", "/teams", nil, payload, &resp); err != nil {
@@ -86,7 +85,7 @@ func newTeamsCmd() *cobra.Command {
 		},
 	}
 	createCmd.Flags().IntSliceVar(&accounts, "accounts", nil, "account IDs to include in the team")
-	createCmd.Flags().BoolVar(&requiresApproval, "require-approval", false, "require approval before team content is published")
+	createCmd.Flags().BoolVar(&requiresApproval, "require-approval", false, "require approval before publishing (deprecated: ignored by SocialBu)")
 	cmd.AddCommand(createCmd)
 	cmd.AddCommand(&cobra.Command{
 		Use:   "delete <id>",

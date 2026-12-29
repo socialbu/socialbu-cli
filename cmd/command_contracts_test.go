@@ -30,7 +30,7 @@ func TestReadOnlyAPICommandContracts(t *testing.T) {
 		{name: "notification unread", args: []string{"notifications", "unread"}, path: "/notifications/unread", response: `{"items":[]}`},
 		{name: "notification get", args: []string{"notifications", "get", "9"}, path: "/notifications/9", response: `{}`},
 		{name: "curation topics", args: []string{"curation", "topics", "--query", "ai"}, path: "/curation/topics", query: url.Values{"q": {"ai"}}, response: `[]`},
-		{name: "curation items", args: []string{"curation", "items", "--page", "2", "--per-page", "5", "--feed-id", "3", "--search", "launch", "--from", "2026-08-01", "--to", "2026-08-31", "--authors", "A,B", "--topics", "x,y"}, path: "/curation/items", query: url.Values{"page": {"2"}, "per_page": {"5"}, "feed_id": {"3"}, "search": {"launch"}, "from": {"2026-08-01"}, "to": {"2026-08-31"}, "authors[]": {"A", "B"}, "topics[]": {"x", "y"}}, response: `{"items":[]}`},
+		{name: "curation items", args: []string{"curation", "items", "--page", "2", "--per-page", "5", "--feed-id", "3", "--search", "launch", "--from", "2026-08-01", "--to", "2026-08-31", "--authors", "A,B", "--topics", "x,y"}, path: "/curation/items", query: url.Values{"page": {"2"}, "per_page": {"5"}, "feed_id": {"3"}, "search": {"launch"}, "from": {"2026-08-01"}, "to": {"2026-08-31"}, "authors[]": {"A", "B"}}, response: `{"items":[]}`},
 		{name: "curation get", args: []string{"curation", "get", "10"}, path: "/curation/items/10", response: `{}`},
 		{name: "analytics posts count", args: []string{"analytics", "posts-count", "--start", "2026-08-01", "--end", "2026-08-31", "--post-type", "image", "--accounts", "7,9", "--team", "3"}, path: "/insights/posts/counts", query: url.Values{"start": {"2026-08-01"}, "end": {"2026-08-31"}, "post_type": {"image"}, "accounts[]": {"7", "9"}, "team": {"3"}}, response: `{"data":[]}`},
 		{name: "analytics posts metrics", args: []string{"analytics", "posts-metrics", "--start", "2026-08-01", "--end", "2026-08-31", "--post-type", "video", "--metrics", "likes,comments", "--accounts", "7", "--team", "3"}, path: "/insights/posts/metrics", query: url.Values{"start": {"2026-08-01"}, "end": {"2026-08-31"}, "post_type": {"video"}, "metrics": {"likes,comments"}, "accounts[]": {"7"}, "team": {"3"}}, response: `{}`},
@@ -40,7 +40,8 @@ func TestReadOnlyAPICommandContracts(t *testing.T) {
 		{name: "analytics followers growth", args: []string{"analytics", "followers-growth", "--start", "2026-08-01", "--end", "2026-08-31"}, path: "/insights/accounts/followers/growth", query: url.Values{"start": {"2026-08-01"}, "end": {"2026-08-31"}}, response: `{"data":[]}`},
 		{name: "analytics engagement rate", args: []string{"analytics", "engagement-rate"}, path: "/insights/accounts/engagement/rate", response: `{}`},
 		{name: "analytics engagement trend", args: []string{"analytics", "engagement-trend", "--start", "2026-08-01", "--end", "2026-08-31"}, path: "/insights/accounts/engagement/trend", query: url.Values{"start": {"2026-08-01"}, "end": {"2026-08-31"}}, response: `{"data":[]}`},
-		{name: "analytics inbox unread", args: []string{"analytics", "inbox-unread-count"}, path: "/insights/inbox/unread-count", response: `{}`},
+		{name: "open conversations", args: []string{"analytics", "open-conversations"}, path: "/insights/open-conversations-count", response: `{}`},
+		{name: "analytics inbox unread", args: []string{"analytics", "inbox-unread-count"}, path: "/insights/open-conversations-count", response: `{}`},
 		{name: "analytics automation logs", args: []string{"analytics", "automation-logs", "--limit", "3"}, path: "/insights/automations/logs", query: url.Values{"limit": {"3"}}, response: `{}`},
 		{name: "analytics team metrics", args: []string{"analytics", "team-metrics", "--start", "2026-08-01", "--end", "2026-08-31", "--metrics", "posts", "--accounts", "7", "--team", "3"}, path: "/insights/teams/metrics", query: url.Values{"start": {"2026-08-01"}, "end": {"2026-08-31"}, "metrics": {"posts"}, "accounts[]": {"7"}, "team": {"3"}}, response: `{"data":[]}`},
 		{name: "analytics team activity", args: []string{"analytics", "team-activity", "--limit", "4"}, path: "/insights/teams/activity", query: url.Values{"limit": {"4"}}, response: `{"data":[]}`},
@@ -87,6 +88,7 @@ func TestMutatingAPICommandContracts(t *testing.T) {
 		statusCode int
 	}{
 		{name: "post create", args: []string{"post", "create", "--accounts", "7,9", "--content", "Launch", "--publish-at", "2099-09-01 12:00:00", "--draft"}, method: http.MethodPost, path: "/posts", wantBody: map[string]any{"accounts": []any{float64(7), float64(9)}, "content": "Launch", "publish_at": "2099-09-01 12:00:00", "draft": true}},
+		{name: "team without accounts", args: []string{"team", "create", "Core"}, method: http.MethodPost, path: "/teams", wantBody: map[string]any{"name": "Core", "requires_content_approval": false}},
 		{name: "team create", args: []string{"team", "create", "Core", "--accounts", "7,9", "--require-approval"}, method: http.MethodPost, path: "/teams", wantBody: map[string]any{"name": "Core", "accounts": []any{map[string]any{"id": float64(7)}, map[string]any{"id": float64(9)}}, "requires_content_approval": true}},
 		{name: "team delete", args: []string{"team", "delete", "3"}, method: http.MethodDelete, path: "/teams/3", statusCode: http.StatusNoContent},
 		{name: "AI generate", args: []string{"ai", "generate", "--type", "tweet", "--topic", "launch", "--account", "7", "--team", "3"}, method: http.MethodPost, path: "/generated_content", wantBody: map[string]any{"type": "tweet", "topic": "launch", "account_id": float64(7), "team_id": float64(3)}},
@@ -200,4 +202,24 @@ func executeRoot(t *testing.T, args ...string) (string, error) {
 		executeErr = cmd.Execute()
 	})
 	return out, executeErr
+}
+
+func TestMarkAllReadJSONResponse(t *testing.T) {
+	for _, body := range []string{`{}`, `{"success":true}`} {
+		t.Run(body, func(t *testing.T) {
+			withTestAPI(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) })
+			for _, flag := range []string{"--json=false", "--json"} {
+				out, err := executeRoot(t, "notifications", "mark-all-read", flag)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if flag == "--json" {
+					var result map[string]bool
+					if json.Unmarshal([]byte(out), &result) != nil || !result["ok"] {
+						t.Errorf("result = %s", out)
+					}
+				}
+			}
+		})
+	}
 }

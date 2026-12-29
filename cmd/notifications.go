@@ -88,14 +88,17 @@ func notificationAction(ctx context.Context, method, endpoint string, body any) 
 		return err
 	}
 	var resp any
-	out := &resp
-	if method == "POST" && endpoint == "/notifications/mark_all_read" {
+	var out any = &resp
+	if endpoint == "/notifications/mark_all_read" {
 		out = nil
 	}
 	if err := cli.Request(ctx, method, endpoint, nil, body, out); err != nil {
 		return err
 	}
 	if out == nil {
+		if jsonOutput {
+			return output.JSON(map[string]bool{"ok": true})
+		}
 		fmt.Println("OK")
 		return nil
 	}

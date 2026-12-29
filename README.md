@@ -111,7 +111,7 @@ socialbu post create \
   --draft
 ```
 
-Remove `--draft` only when you want SocialBu to schedule the post. `--publish-at` uses UTC and the format `YYYY-MM-DD HH:MM:SS`.
+Remove `--draft` only when you want SocialBu to schedule the post. Scheduled posts require a future `--publish-at` time.
 
 ```bash
 socialbu post create \
@@ -119,6 +119,33 @@ socialbu post create \
   --content "This post is ready" \
   --publish-at "2099-01-01 10:00:00"
 ```
+
+Use `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SS` for UTC times. Add `--timezone Asia/Karachi` (or another IANA zone) to interpret either format in local time. RFC 3339 timestamps such as `2099-01-01T10:00:00Z` and `2099-01-01T15:00:00+05:00` already specify an offset and cannot be combined with `--timezone`. The CLI sends UTC to SocialBu.
+
+Drafts default to `--publish-at now`, the current UTC time. Only drafts accept `now` because scheduled posts must be in the future. If the time passes before the API receives the request, SocialBu shifts it to the current time. Use `--require-future` to have the API reject it instead.
+
+Use `--content-file post.txt` instead of `--content` for long or multiline text. Both `--content -` and `--content-file -` read from stdin. You can omit text when attaching media.
+
+## Post with media
+
+Preview a draft with a local file and a remote image. `--dry-run` validates the inputs and prints the JSON request with pending upload tokens. It needs no API key and makes no network requests.
+
+```bash
+socialbu post create --accounts 123 --draft --dry-run \
+  --content "Launch day" --media ./launch.png \
+  --media-url https://example.com/photo.jpg
+```
+
+Remove `--dry-run` to upload the images and save the draft. Repeat `--media`, `--media-url`, or `--upload-token TOKEN` in the order you want the attachments to appear. An existing token skips the upload. Pass network options as a JSON object with `--options '{"skip_link_shortening":true}'`.
+
+## Page through posts
+
+```bash
+socialbu post list --page 2 --per-page 25
+socialbu post list --type published --accounts 123,456 --start 2026-01-01 --end 2026-01-31 --all --json
+```
+
+Without `--type`, SocialBu returns scheduled posts and posts awaiting approval. Set `--per-page` from 1 to 100. The table footer shows the next page when available. `--json` returns one API response, while `--all --json` combines the remaining pages into `items` and reports their `total`. You can also filter by `--team-id` (0 for personal accounts), `--user`, `--tags`, `--source`, and `--query`.
 
 ## Use with AI agents and automation
 
@@ -145,7 +172,9 @@ You can give an agent this instruction:
 ```text
 Use the socialbu CLI with --json. Start with `socialbu whoami` and
 `socialbu account list`. Do not create, publish, upload, delete, or change
-anything unless I explicitly approve it. When I ask for a post draft, use
+anything unless I explicitly approve it. Preview posts with
+`socialbu post create --dry-run` before uploading or writing.
+When I ask for a post draft, use
 `socialbu post create` with --draft and show me the returned post details.
 Never print or repeat SOCIALBU_API_KEY.
 ```
@@ -164,6 +193,8 @@ Never print or repeat SOCIALBU_API_KEY.
 | `socialbu team` | List, create, and delete teams |
 | `socialbu config` | Manage local CLI configuration |
 | `socialbu completion` | Generate shell completions for Bash, Zsh, Fish, or PowerShell |
+
+`team create` accepts a name alone. `--accounts` is optional and SocialBu ignores the deprecated `--require-approval` flag. The deprecated `curation items --topics` flag is ignored. Use `--search` instead.
 
 Run `socialbu --help` to see every command, or ask for help with a specific command:
 
